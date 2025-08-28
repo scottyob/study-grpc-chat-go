@@ -25,6 +25,7 @@ message ServerUpdate {
     string from = 2;
     string msg = 3;
     string session_id = 4;
+    repeated string users = 5;
 }
 
 message MessageRequest {

@@ -24,6 +24,7 @@ type chatServer struct {
 	pb.UnimplementedChatServer
 	clients map[string]*client // sessionID -> client
 	mu      sync.RWMutex
+	i       int
 }
 
 func newServer() *chatServer {
@@ -68,20 +69,31 @@ func (s *chatServer) Join(req *pb.JoinRequest, stream grpc.ServerStreamingServer
 	// Send acceptance message
 	err := stream.Send(&pb.ServerUpdate{
 		Type:      pb.ServerMsgType_SERVERMSGTYPE_ACCEPTED,
-		Msg:       "Welcome to the chat!",
+		Msg:       fmt.Sprintf("Welcome to the chat! %d", s.i),
 		SessionId: sessionID,
 	})
+	s.i++
 	if err != nil {
 		s.removeClient(sessionID)
 		return err
 	}
 	log.Println("Sent accepted message")
 
+	// Build a list of users
+	users := make([]string, 0, len(s.clients))
+	s.mu.RLock()
+	for _, client := range s.clients {
+		users = append(users, client.nickname)
+	}
+	s.mu.RUnlock()
+
 	// Broadcast that user joined
 	s.broadcast(&pb.ServerUpdate{
-		Type: pb.ServerMsgType_SERVERMSGTYPE_SYSTEM_MESSAGE,
-		Msg:  fmt.Sprintf("%s joined the chat", req.Nickname),
-	}, sessionID)
+		Type:  pb.ServerMsgType_SERVERMSGTYPE_SYSTEM_MESSAGE,
+		Msg:   fmt.Sprintf("%s joined the chat", req.Nickname),
+		From:  "#System",
+		Users: users,
+	})
 
 	// Keep the connection alive and handle disconnection
 	<-stream.Context().Done()
@@ -89,11 +101,20 @@ func (s *chatServer) Join(req *pb.JoinRequest, stream grpc.ServerStreamingServer
 	// Remove client when disconnected
 	s.removeClient(sessionID)
 
+	users = make([]string, 0, len(s.clients))
+	s.mu.RLock()
+	for _, client := range s.clients {
+		users = append(users, client.nickname)
+	}
+	s.mu.RUnlock()
+
 	// Broadcast that user left
 	s.broadcast(&pb.ServerUpdate{
-		Type: pb.ServerMsgType_SERVERMSGTYPE_SYSTEM_MESSAGE,
-		Msg:  fmt.Sprintf("%s left the chat", req.Nickname),
-	}, "")
+		Type:  pb.ServerMsgType_SERVERMSGTYPE_SYSTEM_MESSAGE,
+		Msg:   fmt.Sprintf("%s left the chat", req.Nickname),
+		From:  "#System",
+		Users: users,
+	})
 
 	return nil
 }
@@ -106,19 +127,17 @@ func (s *chatServer) removeClient(sessionID string) {
 }
 
 // broadcast sends a message to all connected clients except the sender
-func (s *chatServer) broadcast(update *pb.ServerUpdate, excludeSessionID string) {
+func (s *chatServer) broadcast(update *pb.ServerUpdate) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
-	for sessionID, clientConn := range s.clients {
-		if sessionID != excludeSessionID {
-			// Send in a goroutine to avoid blocking
-			go func(c *client) {
-				if err := c.stream.Send(update); err != nil {
-					log.Printf("Failed to send message to client %s: %v", c.nickname, err)
-				}
-			}(clientConn)
-		}
+	for _, clientConn := range s.clients {
+		// Send in a goroutine to avoid blocking
+		go func(c *client) {
+			if err := c.stream.Send(update); err != nil {
+				log.Printf("Failed to send message to client %s: %v", c.nickname, err)
+			}
+		}(clientConn)
 	}
 }
 
@@ -138,7 +157,7 @@ func (s *chatServer) Send(ctx context.Context, req *pb.MessageRequest) (*pb.Send
 		Type: pb.ServerMsgType_SERVERMSGTYPE_USER_MESSAGE,
 		From: client.nickname,
 		Msg:  req.Message,
-	}, req.SessionId)
+	})
 
 	return &pb.SendResponse{}, nil
 }

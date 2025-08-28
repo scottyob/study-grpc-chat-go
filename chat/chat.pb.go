@@ -123,6 +123,7 @@ type ServerUpdate struct {
 	From          string                 `protobuf:"bytes,2,opt,name=from,proto3" json:"from,omitempty"`
 	Msg           string                 `protobuf:"bytes,3,opt,name=msg,proto3" json:"msg,omitempty"`
 	SessionId     string                 `protobuf:"bytes,4,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	Users         []string               `protobuf:"bytes,5,rep,name=users,proto3" json:"users,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -183,6 +184,13 @@ func (x *ServerUpdate) GetSessionId() string {
 		return x.SessionId
 	}
 	return ""
+}
+
+func (x *ServerUpdate) GetUsers() []string {
+	if x != nil {
+		return x.Users
+	}
+	return nil
 }
 
 type MessageRequest struct {
@@ -279,13 +287,14 @@ const file_chat_chat_proto_rawDesc = "" +
 	"\n" +
 	"\x0fchat/chat.proto\x12\x04chat\")\n" +
 	"\vJoinRequest\x12\x1a\n" +
-	"\bnickname\x18\x01 \x01(\tR\bnickname\"|\n" +
+	"\bnickname\x18\x01 \x01(\tR\bnickname\"\x92\x01\n" +
 	"\fServerUpdate\x12'\n" +
 	"\x04type\x18\x01 \x01(\x0e2\x13.chat.ServerMsgTypeR\x04type\x12\x12\n" +
 	"\x04from\x18\x02 \x01(\tR\x04from\x12\x10\n" +
 	"\x03msg\x18\x03 \x01(\tR\x03msg\x12\x1d\n" +
 	"\n" +
-	"session_id\x18\x04 \x01(\tR\tsessionId\"I\n" +
+	"session_id\x18\x04 \x01(\tR\tsessionId\x12\x14\n" +
+	"\x05users\x18\x05 \x03(\tR\x05users\"I\n" +
 	"\x0eMessageRequest\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x18\n" +
