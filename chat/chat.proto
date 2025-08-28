@@ -1,0 +1,35 @@
+syntax = "proto3";
+
+option go_package = "gorpcchat/chat";
+
+package chat;
+
+service Chat {
+    rpc Join(JoinRequest) returns (stream ServerUpdate);
+    rpc Send(MessageRequest) returns (SendResponse);
+}
+
+message JoinRequest {
+    string nickname = 1;
+}
+
+enum ServerMsgType {
+    SERVERMSGTYPE_NICK_IN_USE = 0;
+    SERVERMSGTYPE_ACCEPTED = 1;
+    SERVERMSGTYPE_USER_MESSAGE = 2;
+    SERVERMSGTYPE_SYSTEM_MESSAGE = 3;
+}
+
+message ServerUpdate {
+    ServerMsgType type = 1;
+    string from = 2;
+    string msg = 3;
+    string session_id = 4;
+}
+
+message MessageRequest {
+    string session_id = 1;
+    string message = 2;
+}
+
+message SendResponse {}
